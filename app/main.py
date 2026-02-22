@@ -5,11 +5,11 @@ from fastapi import HTTPException
 from app.core.exceptions import http_exception_handler, generic_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from app.routes import userroutes  # import auth routes
+from app.routes import userroutes 
 from app.core.rate_limiter import limiter   # ✅ ADD THIS
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
-from app.routes import task_routes  ,role_routes, comment_route, actovity_routes, report_routes, report_pdf_route
+from app.routes import task_routes  ,role_routes, comment_route, actovity_routes, report_routes, report_pdf_route, chat_route
 from app.background.schedular import start_scheduler
 
 
@@ -37,6 +37,9 @@ app.include_router(comment_route.router)
 app.include_router(actovity_routes.router)
 app.include_router(report_routes.router)
 app.include_router(report_pdf_route.router)
+
+app.include_router(chat_route.router)
+
 
 # @app.on_event("startup")
 # def startup_event():

@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, status, Request, BackgroundTasks
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 from app.core.rate_limiter import limiter
 from typing import List, Optional
@@ -77,9 +78,13 @@ def update_task_route(request: Request, task_id: int, data: TaskUpdate, db: Sess
     return task
 
 # update task status - assigned user or admin/manager
+class StatusRequest(BaseModel):
+    status: TaskStatus
+
+
 @router.put("/{task_id}/status", response_model=TaskResponse)
 @limiter.limit("15/minute")
-def update_task_status(request: Request, task_id: int, status_data: TaskStatus, db: Session = Depends(get_db),
+def update_task_status(request: Request, task_id: int, status_data: StatusRequest, db: Session = Depends(get_db),
                        current_user: User = Depends(get_current_user)):
     # Get the task first to check permissions
     task = get_task_by_id(db, task_id)
@@ -91,8 +96,9 @@ def update_task_status(request: Request, task_id: int, status_data: TaskStatus, 
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Not authorized to update this task status"
         )
-
-    updated_task = update_status(db, task_id, status_data.status)
+    
+    # status_data.status is a TaskStatus Enum value
+    updated_task = update_status(db, task_id, status_data.status, current_user)
     if not updated_task:
         raise HTTPException(status_code=404, detail="Task not found")
     return updated_task
@@ -106,7 +112,7 @@ def reassign_task_route(request: Request, task_id: int, data: dict, db: Session 
     if not assigned_to_id:
         raise HTTPException(status_code=400, detail="assigned_to_id is required")
     
-    task = reassign_task(db, task_id, assigned_to_id)
+    task = reassign_task(db, task_id, assigned_to_id, current_user.id)
     if not task:
         raise HTTPException(status_code=404, detail="Task not found or user not found")
     return task
@@ -121,5 +127,5 @@ def delete_task_route(request: Request, task_id: int, db: Session = Depends(get_
     if not task:
         raise HTTPException(status_code=404, detail="Task not found")
     
-    delete_task(db, task_id)
+    delete_task(db, task_id,current_user)
     return {"message": "Task deleted successfully"}

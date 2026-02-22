@@ -6,6 +6,7 @@ from app.models.user import User
 from app.schemas.comment_schema import CommentCreate, CommentUpdate
 from app.services.activity_services import log_activity
 from app.core.config_logging import logger
+# from app.llm.rag_utills import rebuild_rag_index
 
 
 def create_comment(
@@ -39,6 +40,7 @@ def create_comment(
     db.add(comment)
     db.commit()
     db.refresh(comment)
+    # rebuild_rag_index()
     logger.info("Comment created successfully", extra={"comment_id": comment.id, "task_id": task_id, "user_id": current_user.id})
 
     log_activity(
@@ -74,6 +76,7 @@ def update_comment(db: Session, comment_id: int, data: CommentUpdate,task_id:int
     comment.content = data.content
     db.commit()
     db.refresh(comment)
+    # rebuild_rag_index()
     logger.info("Comment updated successfully", extra={"comment_id": comment_id, "task_id": task_id, "user_id": user.id})
 
     log_activity(
@@ -101,6 +104,7 @@ def delete_comment(db: Session, comment_id: int,task_id:int, user: User):
 
     db.delete(comment)
     db.commit()
+    # rebuild_rag_index()
     logger.info("Comment deleted successfully", extra={"comment_id": comment_id, "task_id": task_id, "user_id": user.id})
     
     log_activity(

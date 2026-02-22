@@ -16,6 +16,14 @@ You can now log in and start managing your tasks.
 """
     background_tasks.add_task(send_email, to_email=user_email, subject=subject, body=body)
 
+def send_login_otp_email(email, otp, background_tasks):
+    subject = "Your Login OTP"
+    body = f"""
+    Your login OTP is: {otp}
+
+    This OTP is valid for 5 minutes.
+    """
+    background_tasks.add_task(send_email, email, subject, body)
 
 def send_login_alert_email(user_email: str, background_tasks: BackgroundTasks, user_name: str):
     subject = "Login Alert"

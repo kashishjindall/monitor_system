@@ -26,10 +26,27 @@ class LoginRequest(BaseModel):
     email: EmailStr
     password: str
 
+class LoginOTPVerify(BaseModel):
+    email: EmailStr
+    otp: str
+    
+    @field_validator("otp")
+    @classmethod
+    def validate_otp(cls, v: str):
+        # Strip whitespace
+        v = v.strip().upper()
+        # Check if it's exactly 6 characters and alphanumeric (uppercase letters or digits)
+        if len(v) != 6 or not all(c.isalnum() for c in v):
+            raise ValueError("OTP must be exactly 6 characters (letters and numbers)")
+        return v
+
 class UserResponse(UserBase):
     id:int
     created_at:datetime
     role:str
+    is_two_fa_enabled: Optional[bool] = None
+    is_verified: Optional[bool] = None
+
 
     class Config:
         from_attributes = True 
@@ -47,7 +64,7 @@ class PasswordChange(BaseModel):
     new_password:str
 
 class GoogleAuth(BaseModel):
-    id_token: str
+    code: str
 
 class GoogleLoginResponse(BaseModel):
     access_token: str

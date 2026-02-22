@@ -13,4 +13,3 @@ print("Tables created successfully")
 
 
 
-

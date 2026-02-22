@@ -6,46 +6,16 @@ from app.core.security import hash_password, verify_password
 from app.core.jwt import create_access_token
 from app.services.activity_services import log_activity
 from fastapi import BackgroundTasks
-from app.services.notification_services import send_welcome_email, send_login_alert_email,send_password_change_email,send_role_change_email, send_verification_email
+from app.services.notification_services import send_welcome_email, send_login_alert_email,send_password_change_email,send_role_change_email, send_verification_email, send_login_otp_email
 from app.core.config_logging import logger
 from app.core.google_auth import verify_google_token
 from app.models.activity_model import ActivityLog
 from app.core.verification_token import generate_verification_token , save_token, verify_token
 from app.core.github_auth import verify_github_code
+# from app.llm.rag_utills import rebuild_rag_index
 
 
-# def sign_up(db:Session, user:UserCreate, background_tasks:BackgroundTasks):
-#     logger.info("Signup request received", extra={"email": user.email})
-#     existing_user = db.query(User).filter(User.email == user.email).first()
-#     if existing_user:
-#         logger.warning("Signup failed - user exists", extra={"email": user.email})
-#         raise HTTPException(status_code= 400,detail = "user already exist")
-    
-#     new_user = User(
-#          name=user.name,
-#         email = user.email,
-#         password=hash_password(user.password),
-#         role = user.role,
-#         is_verified = False
-#     )
 
-#     db.add(new_user)
-#     db.commit()
-#     db.refresh(new_user)
-#     logger.info("User created successfully", extra={"user_id": new_user.id, "email": new_user.email})
-#     token , expiry = generate_verification_token(length=6 , expiry = 5)
-#     save_token(new_user.email, token , expiry)
-#     send_verification_email(new_user.email,token, background_tasks)
-#     log_activity(
-#         db=db,
-#         actor_id=new_user.id,
-#         action="USER_CREATED",
-#         entity_type="USER",
-#         entity_id=new_user.id,
-#         description="New user registered"
-#     )
-#     send_welcome_email(new_user.email, background_tasks, new_user.name)
-#     return new_user
 def sign_up(db: Session, user: UserCreate, background_tasks: BackgroundTasks):
     logger.info("Signup request received", extra={"email": user.email})
     
@@ -65,6 +35,7 @@ def sign_up(db: Session, user: UserCreate, background_tasks: BackgroundTasks):
     db.add(new_user)
     db.commit()
     db.refresh(new_user)
+    # rebuild_rag_index()
 
     # Verification token
     token, expiry = generate_verification_token(length=6, expiry=5)
@@ -82,24 +53,106 @@ def sign_up(db: Session, user: UserCreate, background_tasks: BackgroundTasks):
     )
     
     return new_user
+def verify_user_email(db:Session, email:str, token:str):
+    logger.info("Email verification attempt", extra={"email": email})
 
-# ------------------- LOGIN ------------------- #
-def login(db: Session, email: str, password: str, background_tasks: BackgroundTasks):
-    logger.info("Login attempt", extra={"email": email})
+    if not verify_token(email,token):
+        logger.warning("Email verification failed - invalid token", extra={"email": email})
+        raise HTTPException(status_code=400, detail="Invalid or expired token")
     
     user = db.query(User).filter(User.email == email).first()
+    if not user:
+        logger.warning("Email verification failed - user not found", extra={"email": email})
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    user.is_verified = True
+    db.commit()
+    db.refresh(user)
+    # rebuild_rag_index()
+    logger.info("Email verified successfully", extra={"user_id": user.id, "email": email})
+    return user
+
+# ------------------- LOGIN ------------------- #
+# def login(db: Session, email: str, password: str, background_tasks: BackgroundTasks):
+#     logger.info("Login attempt", extra={"email": email})
+    
+#     user = db.query(User).filter(User.email == email).first()
+#     if not user or not user.password or not verify_password(password, user.password):
+#         logger.warning("Login failed - invalid credentials", extra={"email": email})
+#         raise HTTPException(status_code=401, detail="Invalid credentials")
+
+#     if not user.is_verified:
+#         raise HTTPException(status_code=403, detail="Email not verified")
+    
+#     token = create_access_token({"sub": str(user.id), "role": user.role})
+#     send_login_alert_email(user.email, background_tasks, user.name)
+    
+#     return {
+#         "access_token": token,
+#         "token_type": "bearer",
+#         "user": {
+#             "id": user.id,
+#             "name": user.name,
+#             "email": user.email,
+#             "role": user.role,
+#             "created_at": user.created_at
+#         }
+#     }
+
+
+def login(db: Session, email: str, password: str, background_tasks: BackgroundTasks):
+    logger.info("Login attempt", extra={"email": email})
+
+    user = db.query(User).filter(User.email == email).first()
     if not user or not user.password or not verify_password(password, user.password):
-        logger.warning("Login failed - invalid credentials", extra={"email": email})
         raise HTTPException(status_code=401, detail="Invalid credentials")
 
     if not user.is_verified:
         raise HTTPException(status_code=403, detail="Email not verified")
-    
-    token = create_access_token({"sub": str(user.id), "role": user.role})
+
+    # 🔐 2FA CHECK
+    if user.is_two_fa_enabled:
+        token, expiry = generate_verification_token(length=6, expiry=5)
+        save_token(user.email, token, expiry)
+        send_login_otp_email(
+            user.email,
+            token,
+            background_tasks
+        )
+
+        return {
+            "two_fa_required": True,
+            "message": "OTP sent to your email"
+        }
+
+    # ✅ NORMAL LOGIN (NO 2FA)
+    jwt_token = create_access_token({"sub": str(user.id), "role": user.role})
     send_login_alert_email(user.email, background_tasks, user.name)
-    
+
     return {
-        "access_token": token,
+        "access_token": jwt_token,
+        "token_type": "bearer",
+        "user": {
+            "id": user.id,
+            "name": user.name,
+            "email": user.email,
+            "role": user.role,
+            "created_at": user.created_at
+        }
+    }
+
+def verify_login_otp(db: Session, email: str, otp: str):
+    if not verify_token(email, otp):
+        raise HTTPException(status_code=400, detail="Invalid or expired OTP")
+
+    user = db.query(User).filter(User.email == email).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    jwt_token = create_access_token({"sub": str(user.id), "role": user.role})
+
+    return {
+        "access_token": jwt_token,
         "token_type": "bearer",
         "user": {
             "id": user.id,
@@ -111,22 +164,25 @@ def login(db: Session, email: str, password: str, background_tasks: BackgroundTa
     }
 
 # ------------------- GOOGLE OAUTH LOGIN ------------------- #
-def google_oauth_login(db: Session, id_token_str: str):
+def google_oauth_login(db: Session, code: str, redirect_uri: str = None):
     """
-    Option 1 approach: No password stored.
-    Verifies Google ID token, creates user if not exists.
+    Exchange Google authorization code for tokens and authenticate user.
     """
-    # print(id_token_str)
-    # Verify Google token
+    # If redirect_uri is not provided, construct it
+    if not redirect_uri:
+        redirect_uri = "http://localhost:5173/auth/callback/google"
+    
     try:
-        id_info = verify_google_token(id_token_str)
+        # Exchange the authorization code for tokens
+        from app.core.google_auth import exchange_google_code
+        id_info = exchange_google_code(code, redirect_uri)
     except Exception as e:
         logger.warning(f"Google login failed: {str(e)}")
-        raise HTTPException(status_code=401, detail="Invalid Google token")
+        raise HTTPException(status_code=401, detail="Invalid Google authorization code")
 
     email = id_info.get("email")
     name = id_info.get("name")
-    provider_id = id_info.get("sub")
+    provider_id = id_info.get("provider_id")
 
     if not email:
         raise HTTPException(status_code=400, detail="Google token missing email")
@@ -146,7 +202,7 @@ def google_oauth_login(db: Session, id_token_str: str):
         db.add(user)
         db.commit()
         db.refresh(user)
-
+        # rebuild_rag_index()
         log_activity(
             db=db,
             actor_id=user.id,
@@ -199,6 +255,7 @@ def github_oauth_login(db: Session, code: str):
         db.add(user)
         db.commit()
         db.refresh(user)
+        # rebuild_rag_index()
     else:
         logger.info(f"GitHub login for existing user: {email}")
     
@@ -228,23 +285,7 @@ def github_oauth_login(db: Session, code: str):
         }
     }
 
-def verify_user_email(db:Session, email:str, token:str):
-    logger.info("Email verification attempt", extra={"email": email})
 
-    if not verify_token(email,token):
-        logger.warning("Email verification failed - invalid token", extra={"email": email})
-        raise HTTPException(status_code=400, detail="Invalid or expired token")
-    
-    user = db.query(User).filter(User.email == email).first()
-    if not user:
-        logger.warning("Email verification failed - user not found", extra={"email": email})
-        raise HTTPException(status_code=404, detail="User not found")
-    
-    user.is_verified = True
-    db.commit()
-    db.refresh(user)
-    logger.info("Email verified successfully", extra={"user_id": user.id, "email": email})
-    return user
 
 # def login(db:Session, email:str, password:str, background_tasks:BackgroundTasks):
 #     logger.info("Login attempt", extra={"email": email})
@@ -303,6 +344,7 @@ def update_user(db:Session, user_id:int, data:UserUpadte):
 
     db.commit()
     db.refresh(user)
+    # rebuild_rag_index()
     log_activity(
         db=db,
         actor_id=user_id,
@@ -321,6 +363,7 @@ def delete_user(db:Session, user_id:int , current_user:User):
     
     db.delete(user)
     db.commit()
+    # rebuild_rag_index()
     logger.info("User deleted", extra={"user_id": user_id, "deleted_by": current_user.id})
     log_activity(
         db=db,
@@ -343,6 +386,7 @@ def change_password(db:Session , user_id:int, old_password:str, new_password:str
     user.password= hash_password(new_password)
     db.commit()
     db.refresh(user)
+    # rebuild_rag_index()
     logger.info("Password changed successfully", extra={"user_id": user.id})
     log_activity(
         db=db,
@@ -377,6 +421,7 @@ def role_change(db:Session,admin_id:int, user_id:int, new_role:str, background_t
     user.role= new_role
     db.commit()
     db.refresh(user)
+    # rebuild_rag_index()
     logger.info("User role changed", extra={"user_id": user.id, "new_role": new_role, "changed_by": admin.id})
 
     log_activity(

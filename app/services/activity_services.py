@@ -2,6 +2,7 @@
 from sqlalchemy.orm import Session
 from app.models.activity_model import ActivityLog
 from app.models.user import User
+# from app.llm.rag_utills import rebuild_rag_index
 
 def log_activity(db: Session, actor_id: int, action: str,entity_type:str, entity_id: int , description:str | None = None):
 
@@ -14,6 +15,7 @@ def log_activity(db: Session, actor_id: int, action: str,entity_type:str, entity
     db.add(log)
     db.commit()
     db.refresh(log)
+    # rebuild_rag_index()
     return log
 
 def get_all_tasks(db:Session):

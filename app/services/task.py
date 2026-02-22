@@ -9,6 +9,7 @@ from typing import Optional
 from app.services.notification_services import send_task_assignment_email
 from fastapi import BackgroundTasks
 from app.core.config_logging import logger
+# from app.llm.rag_utills import rebuild_rag_index
 # Constants
 DEFAULT_STATUS = "pending"
 DEFAULT_PRIORITY = "medium"
@@ -46,6 +47,7 @@ def create_task(db:Session, data:TaskCreate, current_user:int, background_tasks:
     db.add(new_task)
     db.commit()
     db.refresh(new_task)
+    # rebuild_rag_index()
     logger.info("Task created successfully", extra={"task_id": new_task.id, "assigned_to": assigned_user.id})
 
     log_activity(
@@ -98,6 +100,7 @@ def update_task(db:Session, data:TaskUpdate, task_id:int, current_user):
 
         db.commit()
         db.refresh(task)
+        # rebuild_rag_index()
         logger.info("Task updated successfully", extra={"task_id": task.id, "updated_by": current_user.id})
 
         log_activity(
@@ -125,6 +128,7 @@ def update_status(db:Session, task_id:int , new_status:TaskStatus, current_user:
 
         db.commit()
         db.refresh(task)
+        # rebuild_rag_index()
         logger.info("Task status updated", extra={"task_id": task.id, "status": new_status.value, "updated_by": current_user.id})
 
         log_activity(
@@ -166,6 +170,7 @@ def reassign_task(db:Session,  task_id:int,new_user_id:int,current_user_id:int )
 
             db.commit()
             db.refresh(task)
+            # rebuild_rag_index()
             log_activity(
                 db=db,
                 actor_id=current_user_id,
@@ -186,6 +191,7 @@ def delete_task(db:Session, task_id:int, current_user:User):
         
         db.delete(task)
         db.commit()
+        # rebuild_rag_index()
         logger.info("Task deleted successfully", extra={"task_id": task.id, "deleted_by": current_user.id})
 
         log_activity(

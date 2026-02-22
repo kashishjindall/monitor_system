@@ -19,156 +19,50 @@ if (token && currentUser) {
 } else {
   showLogin();
 }
+async function sendMessage() {
+  const input = document.getElementById("user-input").value;
+  if (!input) return;
 
-// async function register() {
-//   event.preventDefault();
-//   const email = document.getElementById("reg-email").value;
-//   const name = document.getElementById("reg-name").value;
-//   const password = document.getElementById("reg-password").value;
-//   const role = document.getElementById("reg-role").value;
+  // Display user question
+  const chatWindow = document.getElementById("chat-window");
+  chatWindow.innerHTML += `<p><b>You:</b> ${input}</p>`;
 
-//   const response = await fetch(`${API_BASE}/auth/signup`, {
-//     method: "POST",
-//     headers: { "Content-Type": "application/json" },
-//     body: JSON.stringify({ email, name, password, role }),
-//   });
-//   const data = await response.json();
-//   alert(response.ok ? "Registered successfully!" : `Error: ${data.detail}`);
-// }
-// async function register() {
-//   event.preventDefault();
-//   const email = document.getElementById("reg-email").value;
-//   const name = document.getElementById("reg-name").value;
-//   const password = document.getElementById("reg-password").value;
-//   const role = document.getElementById("reg-role").value;
+  // Call backend
+  const response = await fetch("http://127.0.0.1:8000/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question: input }),
+  });
+  const data = await response.json();
 
-//   const response = await fetch(`${API_BASE}/auth/signup`, {
-//     method: "POST",
-//     headers: { "Content-Type": "application/json" },
-//     body: JSON.stringify({ email, name, password, role }),
-//   });
-//   const data = await response.json();
+  // Format bot answer
+  // Split by semicolon or newline to show each detail on a separate line
+  let formattedAnswer = "";
+  if (data.answer.includes(";")) {
+    const parts = data.answer
+      .split(";")
+      .map((p) => p.trim())
+      .filter((p) => p);
+    parts.forEach((p) => {
+      const lines = p.split(",").map((line) => line.trim());
+      lines.forEach((line) => {
+        formattedAnswer += line + "<br>";
+      });
+      formattedAnswer += "<hr>"; // separator between items
+    });
+  } else {
+    formattedAnswer = data.answer.replace(/\n/g, "<br>");
+  }
 
-//   if (response.ok) {
-//     alert("Registered successfully! Please verify your email.");
-//     // Hide login & register cards
-//     document.getElementById("login-card").style.display = "none";
-//     document.getElementById("register-card").style.display = "none";
+  // Display bot answer
+  chatWindow.innerHTML += `<p><b>Bot:</b><br>${formattedAnswer}</p>`;
 
-//     // Show verification section
-//     document.getElementById("verify-email-section").style.display = "block";
+  // Clear input and scroll
+  document.getElementById("user-input").value = "";
+  chatWindow.scrollTop = chatWindow.scrollHeight;
+}
 
-//     // Pre-fill email in verification form
-//     document.getElementById("verify-email-input").value = email;
-//   } else {
-//     alert(`Error: ${data.detail}`);
-//   }
-// }
-
-// async function verifyEmail() {
-//   const email = document.getElementById("verify-email-input").value;
-//   const token = document.getElementById("verify-token-input").value;
-
-//   if (!email || !token) {
-//     alert("Please provide both email and token.");
-//     return;
-//   }
-
-//   try {
-//     const response = await fetch(`${API_BASE}/auth/verify-email`, {
-//       method: "POST",
-//       headers: {
-//         "Content-Type": "application/json",
-//       },
-//       body: JSON.stringify({ email: email, token: token }),
-//     });
-
-//     const data = await response.json();
-
-//     if (response.ok) {
-//       alert("Email verified successfully!");
-//       // Hide verification form after success
-//       document.getElementById("verify-email-section").style.display = "none";
-//       // Show main app section
-//       document.getElementById("app-section").style.display = "block";
-//     } else {
-//       alert(`Verification failed: ${data.detail}`);
-//     }
-//   } catch (err) {
-//     console.error("Error verifying email:", err);
-//     alert("Something went wrong. Please try again.");
-//   }
-// }
-
-// async function login() {
-//   event.preventDefault();
-//   const email = document.getElementById("login-email").value;
-//   const password = document.getElementById("login-password").value;
-
-//   try {
-//     const response = await fetch(`${API_BASE}/auth/login`, {
-//       method: "POST",
-//       headers: { "Content-Type": "application/json" },
-//       body: JSON.stringify({ email, password }),
-//     });
-//     const data = await response.json();
-
-//     if (response.ok && data.user) {
-//       token = data.access_token;
-//       currentUser = data.user;
-//       localStorage.setItem("token", token);
-//       localStorage.setItem("user", JSON.stringify(currentUser));
-//       showAppSection();
-//     } else {
-//       alert(`Login failed: ${data.detail || "Unknown error"}`);
-//     }
-//   } catch (error) {
-//     console.error("Login error:", error);
-//     alert("Network error. Please try again.");
-//   }
-// }
-
-// async function register() {
-//   event.preventDefault();
-//   const email = document.getElementById("reg-email").value;
-//   const name = document.getElementById("reg-name").value;
-//   const password = document.getElementById("reg-password").value;
-//   const role = document.getElementById("reg-role").value;
-
-//   try {
-//     const response = await fetch(`${API_BASE}/auth/signup`, {
-//       method: "POST",
-//       headers: { "Content-Type": "application/json" },
-//       body: JSON.stringify({ email, name, password, role }),
-//     });
-
-//     const data = await response.json();
-//     // signup success
-//     navigate("/verify-email", {
-//       state: { email: response.email },
-//     });
-
-//     if (response.ok) {
-//       alert(
-//         "Registered successfully! Check your email for verification token.",
-//       );
-
-//       // Show the email verification form
-//       document.getElementById("register-card").style.display = "none";
-//       document.getElementById("verify-email-section").style.display = "block";
-
-//       // Pre-fill the email field for verification
-//       document.getElementById("verify-email-input").value = email;
-//     } else {
-//       alert(`Error: ${data.detail}`);
-//     }
-//   } catch (err) {
-//     console.error("Registration error:", err);
-//     alert("Network error. Please try again.");
-//   }
-// }
-
-async function register() {
+async function register(event) {
   event.preventDefault();
 
   const email = document.getElementById("reg-email").value;
@@ -202,14 +96,52 @@ async function register() {
     } else {
       alert(`Error: ${data.detail}`);
     }
-    verifyEmail();
+    // verifyEmail();
   } catch (err) {
     console.error("Registration error:", err);
-    alert("Network error. Please try again.");
+  }
+}
+async function verifyEmail() {
+  const email = document.getElementById("verify-email-input").value;
+  const tokenInput = document.getElementById("verify-token-input").value;
+
+  if (!email || !tokenInput) {
+    alert("Please provide both email and token.");
+    return;
+  }
+
+  try {
+    const response = await fetch(`${API_BASE}/auth/verify-email`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, token: tokenInput }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      alert(`Verification failed: ${data.detail}`);
+      return;
+    }
+
+    // ✅ SAVE TOKEN + USER
+    localStorage.setItem("token", data.access_token);
+    localStorage.setItem("user", JSON.stringify(data.user));
+
+    token = data.access_token;
+    currentUser = data.user;
+    console.log(token);
+    // ✅ HIDE VERIFY SECTION
+    document.getElementById("verify-email-section").style.display = "none";
+
+    // ✅ OPEN DASHBOARD DIRECTLY
+    showLogin();
+  } catch (err) {
+    console.error("Verify email error:", err);
   }
 }
 
-async function login() {
+async function login(event) {
   event.preventDefault();
   const email = document.getElementById("login-email").value;
   const password = document.getElementById("login-password").value;
@@ -238,7 +170,7 @@ async function login() {
         document.getElementById("verify-email-input").value = email;
         return;
       }
-
+      console.log(is_verified);
       token = data.access_token;
       currentUser = data.user;
       localStorage.setItem("token", token);
@@ -249,7 +181,6 @@ async function login() {
     }
   } catch (error) {
     console.error("Login error:", error);
-    alert("Network error. Please try again.");
   }
 }
 
@@ -257,6 +188,8 @@ async function login() {
 // window.onload = function () {
 //   initializeGoogleAuth();
 // };
+
+// ================= DISPLAY FUNCTIONS =================
 
 async function initializeGoogleAuth() {
   try {
@@ -304,110 +237,70 @@ async function handleGoogleCredentialResponse(response) {
   }
 }
 
-async function loginWithGithub() {
-  try {
-    const res = await fetch(`${API_BASE}/auth/github-client-id`);
-    const data = await res.json();
+// async function loginWithGithub() {
+//   try {
+//     const res = await fetch(`${API_BASE}/auth/github-client-id`);
+//     const data = await res.json();
 
-    if (!data.client_id) {
-      alert("GitHub Client ID not found");
-      return;
-    }
+//     if (!data.client_id) {
+//       alert("GitHub Client ID not found");
+//       return;
+//     }
 
-    const githubAuthUrl =
-      `https://github.com/login/oauth/authorize` +
-      `?client_id=${data.client_id}` +
-      `&redirect_uri=${encodeURIComponent(
-        "http://127.0.0.1:5500/frontend/index.html",
-      )}` +
-      `&scope=user:email`;
+//     const githubAuthUrl =
+//       `https://github.com/login/oauth/authorize` +
+//       `?client_id=${data.client_id}` +
+//       `&redirect_uri=${encodeURIComponent(
+//         "http://127.0.0.1:5500/frontend/index.html",
+//       )}` +
+//       `&scope=user:email`;
 
-    window.location.href = githubAuthUrl;
-  } catch (error) {
-    console.error("GitHub login error", error);
-  }
-}
-let githubHandled = false;
+//     window.location.href = githubAuthUrl;
+//   } catch (error) {
+//     console.error("GitHub login error", error);
+//   }
+// }
+// let githubHandled = false;
 
-async function handleGithubCallbackIfPresent() {
-  const params = new URLSearchParams(window.location.search);
-  const code = params.get("code");
+// async function handleGithubCallbackIfPresent() {
+//   const params = new URLSearchParams(window.location.search);
+//   const code = params.get("code");
 
-  if (!code) return;
+//   if (!code) return;
 
-  try {
-    const res = await fetch(`${API_BASE}/auth/oauth/github`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code }),
-    });
+//   try {
+//     const res = await fetch(`${API_BASE}/auth/oauth/github`, {
+//       method: "POST",
+//       headers: { "Content-Type": "application/json" },
+//       body: JSON.stringify({ code }),
+//     });
 
-    const data = await res.json();
-    console.log("GitHub login response:", data); // 🔥 debug
+//     const data = await res.json();
+//     console.log("GitHub login response:", data); // 🔥 debug
 
-    if (!res.ok || !data.access_token || !data.user) {
-      alert("GitHub login failed");
-      return;
-    }
+//     if (!res.ok || !data.access_token || !data.user) {
+//       alert("GitHub login failed");
+//       return;
+//     }
 
-    // ✅ SAME AS GOOGLE
-    localStorage.setItem("token", data.access_token);
-    localStorage.setItem("user", JSON.stringify(data.user));
+//     // ✅ SAME AS GOOGLE
+//     localStorage.setItem("token", data.access_token);
+//     localStorage.setItem("user", JSON.stringify(data.user));
 
-    // ✅ REMOVE ?code= from URL
-    window.history.replaceState({}, document.title, window.location.pathname);
+//     // ✅ REMOVE ?code= from URL
+//     window.history.replaceState({}, document.title, window.location.pathname);
 
-    // 🔥 THIS LINE WAS MISSING / NOT RUNNING
-    setTimeout(() => {
-      showAppSection();
-    }, 0);
-  } catch (err) {
-    console.error("GitHub login error", err);
-  }
-}
-
-async function verifyEmail() {
-  const email = document.getElementById("verify-email-input").value;
-  const tokenInput = document.getElementById("verify-token-input").value;
-
-  if (!email || !tokenInput) {
-    alert("Please provide both email and token.");
-    return;
-  }
-
-  try {
-    const response = await fetch(`${API_BASE}/auth/verify-email`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, token: tokenInput }),
-    });
-
-    const data = await response.json();
-
-    if (!response.ok) {
-      alert(`Verification failed: ${data.detail}`);
-      return;
-    }
-
-    // ✅ SAVE TOKEN + USER
-    localStorage.setItem("token", data.access_token);
-    localStorage.setItem("user", JSON.stringify(data.user));
-
-    token = data.access_token;
-    currentUser = data.user;
-
-    // ✅ HIDE VERIFY SECTION
-    document.getElementById("verify-email-section").style.display = "none";
-
-    // ✅ OPEN DASHBOARD DIRECTLY
-    showLogin();
-  } catch (err) {
-    console.error("Verify email error:", err);
-    alert("Something went wrong");
-  }
-}
+//     // 🔥 THIS LINE WAS MISSING / NOT RUNNING
+//     setTimeout(() => {
+//       showAppSection();
+//     }, 0);
+//   } catch (err) {
+//     console.error("GitHub login error", err);
+//   }
+// }
 
 // Auth flow functions
+
 function showLogin() {
   document.getElementById("login-card").style.display = "block";
   document.getElementById("register-card").style.display = "none";
@@ -450,7 +343,27 @@ function showAppSection() {
   if (userRoleElement) {
     userRoleElement.textContent = currentUser.role || "Unknown";
   }
+  async function sendMessage() {
+    const input = document.getElementById("user-input").value;
+    if (!input) return;
 
+    // Display user question
+    const chatWindow = document.getElementById("chat-window");
+    chatWindow.innerHTML += `<p><b>You:</b> ${input}</p>`;
+
+    // Call backend
+    const response = await fetch("http://127.0.0.1:8000/chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question: input }),
+    });
+    const data = await response.json();
+
+    // Display bot answer
+    chatWindow.innerHTML += `<p><b>Bot:</b> ${data.answer}</p>`;
+    document.getElementById("user-input").value = "";
+    chatWindow.scrollTop = chatWindow.scrollHeight;
+  }
   // Add null checks for role-based sections
   if (currentUser.role === "admin") {
     const userManagement = document.getElementById("user-management");
