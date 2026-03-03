@@ -40,27 +40,11 @@ app.include_router(report_pdf_route.router)
 
 app.include_router(chat_route.router)
 
-
-# @app.on_event("startup")
-# def startup_event():
-#     logger.info("Application starting up")
-#     # Removed automatic role initialization - run manually if needed
-
-# @app.on_event("shutdown")
-# def shutdown_event():
-#     logger.info("application shutting down")
-
-# @app.get("/health")
-# def health_check():
-#     logger.info("Health endpoint called")
-#     return {"status":"ok"}
-
-
 # Startup event
 @app.on_event("startup")
 async def startup_event():
     logger.info("Application starting up")
-    start_scheduler()  # ✅ Start scheduler here
+    start_scheduler()  # Start scheduler here
 
 # Shutdown event
 @app.on_event("shutdown")
